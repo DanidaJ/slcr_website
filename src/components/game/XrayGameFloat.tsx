@@ -3,7 +3,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Puzzle, X, LoaderCircle } from "lucide-react";
 
 // Keeps the board, timer and leaderboard out of the homepage bundle until asked for.
@@ -20,6 +20,40 @@ const XrayPuzzleGame = dynamic(() => import("./XrayPuzzleGame"), {
 /** `createPortal` has no server equivalent, so the portal waits for the client. */
 const noopSubscribe = () => () => {};
 
+const NUDGE_STORAGE_KEY = "slcr:puzzle-nudge-dismissed";
+/** Covers storage failures (private mode) so the nudge still closes for this visit. */
+let nudgeDismissedInMemory = false;
+const nudgeListeners = new Set<() => void>();
+
+function subscribeNudge(listener: () => void) {
+  nudgeListeners.add(listener);
+  // Dismissing in one tab hides it in the others too.
+  window.addEventListener("storage", listener);
+  return () => {
+    nudgeListeners.delete(listener);
+    window.removeEventListener("storage", listener);
+  };
+}
+
+function readNudgeDismissed(): boolean {
+  if (nudgeDismissedInMemory) return true;
+  try {
+    return localStorage.getItem(NUDGE_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function dismissNudge() {
+  nudgeDismissedInMemory = true;
+  try {
+    localStorage.setItem(NUDGE_STORAGE_KEY, "1");
+  } catch {
+    // The in-memory flag already hides it.
+  }
+  nudgeListeners.forEach((listener) => listener());
+}
+
 export default function XrayGameFloat() {
   const [open, setOpen] = useState(false);
   const mounted = useSyncExternalStore(
@@ -27,6 +61,20 @@ export default function XrayGameFloat() {
     () => true,
     () => false
   );
+  // Treated as dismissed on the server so the nudge only ever appears after hydration.
+  const nudgeDismissed = useSyncExternalStore(
+    subscribeNudge,
+    readNudgeDismissed,
+    () => true
+  );
+  const reduceMotion = useReducedMotion();
+  const showNudge = !nudgeDismissed && !open;
+
+  // Opening the puzzle means the nudge has done its job.
+  const openGame = () => {
+    setOpen(true);
+    dismissNudge();
+  };
 
   // Escape to close, and hold the page still behind the dialog.
   useEffect(() => {
@@ -46,22 +94,96 @@ export default function XrayGameFloat() {
   return (
     <>
       {/* Sits beside BackToTop, clear of the Quick Links panel and its popover. */}
-      <motion.button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-label="Play the chest X-ray puzzle"
-        initial={{ opacity: 0, scale: 0.8 }}
-        animate={{ opacity: 1, scale: 1 }}
-        transition={{ duration: 0.25, delay: 0.6 }}
-        whileHover={{ y: -2 }}
-        whileTap={{ scale: 0.94 }}
-        className="group fixed bottom-5 right-20 sm:bottom-8 sm:right-24 z-40 flex h-11 w-11 items-center justify-center rounded-full border border-white/10 bg-navy text-gold shadow-lg shadow-navy-dark/40 transition-colors hover:bg-navy-light sm:h-12 sm:w-12"
-      >
-        <Puzzle className="h-5 w-5" />
-        <span className="pointer-events-none absolute right-full mr-3 hidden whitespace-nowrap rounded-md bg-navy px-2.5 py-1.5 text-xs font-semibold text-white opacity-0 shadow-lg transition-opacity duration-200 group-hover:opacity-100 lg:block">
-          X-ray Puzzle
-        </span>
-      </motion.button>
+      <div className="fixed bottom-5 right-20 sm:bottom-8 sm:right-24 z-40">
+        <AnimatePresence>
+          {showNudge && (
+            <motion.div
+              key="puzzle-nudge"
+              initial={{ opacity: 0, x: 12, scale: 0.9 }}
+              animate={{ opacity: 1, x: 0, scale: 1 }}
+              exit={{
+                opacity: 0,
+                x: 8,
+                scale: 0.95,
+                transition: { duration: 0.15 },
+              }}
+              transition={{ duration: 0.3, ease: "easeOut", delay: 1.4 }}
+              className="absolute inset-y-0 right-full mr-3 flex items-center"
+            >
+              <motion.div
+                animate={reduceMotion ? undefined : { x: [0, -5, 0] }}
+                transition={{
+                  duration: 1.2,
+                  ease: "easeInOut",
+                  repeat: Infinity,
+                  repeatDelay: 2,
+                }}
+                className="relative flex w-max max-w-[calc(100vw-9.5rem)] items-center gap-1 rounded-xl bg-gold py-1.5 pl-3 pr-1.5 text-navy-dark shadow-lg shadow-navy-dark/30"
+              >
+                <button
+                  type="button"
+                  onClick={openGame}
+                  className="min-w-0 cursor-pointer text-left"
+                >
+                  <span className="block text-xs font-bold leading-tight sm:text-sm">
+                    Play the puzzle!
+                  </span>
+                  <span className="block text-[11px] leading-tight text-navy-dark/70">
+                    Rebuild Röntgen&apos;s portrait
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={dismissNudge}
+                  aria-label="Dismiss puzzle suggestion"
+                  className="flex h-6 w-6 flex-shrink-0 cursor-pointer items-center justify-center rounded-md text-navy-dark/60 transition-colors hover:bg-navy-dark/10 hover:text-navy-dark"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+                {/* Arrow pointing at the puzzle button. */}
+                <span
+                  aria-hidden="true"
+                  className="absolute -right-1 top-1/2 h-2.5 w-2.5 -translate-y-1/2 rotate-45 bg-gold"
+                />
+              </motion.div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {showNudge && !reduceMotion && (
+          <motion.span
+            aria-hidden="true"
+            initial={{ opacity: 0, scale: 1 }}
+            animate={{ opacity: [0.7, 0], scale: [1, 1.7] }}
+            transition={{
+              duration: 1.6,
+              ease: "easeOut",
+              repeat: Infinity,
+              delay: 1.4,
+            }}
+            className="pointer-events-none absolute inset-0 rounded-full bg-gold"
+          />
+        )}
+
+        <motion.button
+          type="button"
+          onClick={openGame}
+          aria-label="Play the Röntgen portrait puzzle"
+          initial={{ opacity: 0, scale: 0.8 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.25, delay: 0.6 }}
+          whileHover={{ y: -2 }}
+          whileTap={{ scale: 0.94 }}
+          className="group relative flex h-11 w-11 items-center justify-center rounded-full border border-white/10 bg-navy text-gold shadow-lg shadow-navy-dark/40 transition-colors hover:bg-navy-light sm:h-12 sm:w-12"
+        >
+          <Puzzle className="h-5 w-5" />
+          {!showNudge && (
+            <span className="pointer-events-none absolute right-full mr-3 hidden whitespace-nowrap rounded-md bg-navy px-2.5 py-1.5 text-xs font-semibold text-white opacity-0 shadow-lg transition-opacity duration-200 group-hover:opacity-100 lg:block">
+              Röntgen Puzzle
+            </span>
+          )}
+        </motion.button>
+      </div>
 
       {mounted &&
         createPortal(
@@ -92,10 +214,11 @@ export default function XrayGameFloat() {
                         id="xray-game-title"
                         className="font-heading text-base font-bold text-navy sm:text-lg"
                       >
-                        🩻 Chest X-Ray Puzzle
+                        🧩 Röntgen Portrait Puzzle
                       </h2>
                       <p className="mt-0.5 text-xs text-navy/55 sm:text-sm">
-                        Rebuild the X-ray as fast as you can.
+                        Piece together Wilhelm Conrad Röntgen, who discovered
+                        X-rays on 8 November 1895.
                       </p>
                     </div>
                     <button

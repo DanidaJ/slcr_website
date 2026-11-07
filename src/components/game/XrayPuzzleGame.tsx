@@ -8,8 +8,8 @@ const ROWS = 5;
 const TILE_COUNT = COLS * ROWS;
 /** Home square for the blank — the puzzle is only solved once it returns here. */
 const BLANK_HOME = 7;
-/** Drop the chest X-ray here in `public/`. Swap for an R2 URL if it ever moves. */
-const IMAGE_SRC = "/images/game/chest-xray.jpg";
+/** 4:5 crop of Röntgen's portrait in `public/`. Swap for an R2 URL if it ever moves. */
+const IMAGE_SRC = "/images/game/roentgen.jpg";
 const NAME_STORAGE_KEY = "slcr:xray-player-name";
 const MAX_NAME_LENGTH = 24;
 
@@ -220,7 +220,7 @@ export default function XrayPuzzleGame() {
 
         {imageFailed && (
           <p className="mt-3 max-w-[300px] text-center text-xs leading-relaxed text-red-600">
-            X-ray image not found — add it at{" "}
+            Puzzle image not found — add it at{" "}
             <code className="rounded bg-red-50 px-1">{IMAGE_SRC}</code>.
           </p>
         )}
@@ -248,7 +248,7 @@ export default function XrayPuzzleGame() {
           }`}
         >
           {solved
-            ? `🎉 X-ray reconstructed in ${formatTime(seconds)}!`
+            ? `🎉 Portrait restored in ${formatTime(seconds)}!`
             : "Tap or drag any tile to move it into the empty square."}
         </p>
         {solved && saveState === "error" && (

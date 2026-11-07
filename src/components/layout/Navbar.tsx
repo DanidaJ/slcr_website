@@ -20,6 +20,7 @@ const ADMIN_LINKS: { label: string; href: string }[] = [
   { label: "Home Announcement", href: "/admin/home-announcement" },
   { label: "Past Sessions", href: "/admin/past-sessions" },
   { label: "Fellowship", href: "/admin/fellowship" },
+  { label: "Puzzle Leaderboard", href: "/admin/puzzle-leaderboard" },
 ];
 
 const MEMBER_LINKS: { label: string; href: string }[] = [

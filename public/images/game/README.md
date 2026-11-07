@@ -1,10 +1,11 @@
-# X-ray puzzle image
+# Puzzle image
 
-Drop the chest X-ray here as **`chest-xray.jpg`**.
+The puzzle uses **`roentgen.jpg`** — a 4:5 crop of the Wilhelm Conrad Röntgen
+portrait (`Wilhelm_Conrad_Röntgen.jpg` is the uncropped source).
 
 - The board renders it as a 4 × 5 grid, so a **portrait 4:5 image** (e.g. 800 × 1000)
   lines up exactly. Other ratios still work — the sprite scales — but will look
-  stretched.
+  stretched, so crop a new image to 4:5 before swapping it in.
 - Keep it reasonably small (< 300 KB); it loads inside the puzzle popup.
 
 The path is set by `IMAGE_SRC` in `src/components/game/XrayPuzzleGame.tsx`.
