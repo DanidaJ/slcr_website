@@ -6,14 +6,28 @@ import { RotateCcw, Timer, Trophy, LoaderCircle } from "lucide-react";
 const COLS = 4;
 const ROWS = 5;
 const TILE_COUNT = COLS * ROWS;
-/** Home square for the blank — the puzzle is only solved once it returns here. */
-const BLANK_HOME = 7;
+/**
+ * Home square for the blank. It is the top-left corner because that is plain
+ * background in a portrait, so the missing piece is never noticed and the gap
+ * may finish on any other square that looks the same.
+ */
+const BLANK_HOME = 0;
 /** 4:5 crop of Röntgen's portrait in `public/`. Swap for an R2 URL if it ever moves. */
 const IMAGE_SRC = "/images/game/roentgen.jpg";
 const NAME_STORAGE_KEY = "slcr:xray-player-name";
 const MAX_NAME_LENGTH = 24;
+/** Tiles are compared as BLOCKS × BLOCKS grids of average brightness. */
+const BLOCKS = 6;
+/**
+ * Largest per-block brightness gap (0–255) at which two tiles still count as
+ * the same picture. Plain background tiles differ by single digits; a tile
+ * with any visible hair or edge differs by 40+, so this sits well clear of both.
+ */
+const LOOKALIKE_TOLERANCE = 16;
 
 type Board = (number | null)[];
+/** Group id per tile — tiles sharing an id look identical (plain background). */
+type Lookalikes = number[];
 type LeaderboardRow = { name: string; seconds: number };
 
 function solvedBoard(): Board {
@@ -22,10 +36,81 @@ function solvedBoard(): Board {
   );
 }
 
-function isSolved(board: Board): boolean {
-  return board.every((value, index) =>
-    index === BLANK_HOME ? value === null : value === index
+/**
+ * Solved once every tile sits on a square showing the same picture as its own.
+ * Counting forces the blank onto a square that looks like BLANK_HOME, so it
+ * needs no check of its own.
+ */
+function isSolved(board: Board, lookalikes?: Lookalikes | null): boolean {
+  return board.every(
+    (value, index) =>
+      value === null ||
+      value === index ||
+      (lookalikes != null && lookalikes[value] === lookalikes[index])
   );
+}
+
+/**
+ * Finds tiles a player cannot tell apart, so swapping two blank-background
+ * squares still counts as a finished picture. Returns null if the image can't
+ * be read (e.g. a cross-origin URL without CORS), which falls back to exact
+ * positions.
+ */
+function findLookalikes(img: HTMLImageElement): Lookalikes | null {
+  const PX = 4; // canvas pixels averaged into each block, per side
+  const width = COLS * BLOCKS;
+  const canvas = document.createElement("canvas");
+  canvas.width = width * PX;
+  canvas.height = ROWS * BLOCKS * PX;
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return null;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+  let data: Uint8ClampedArray;
+  try {
+    data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+  } catch {
+    return null;
+  }
+
+  // Averaged by hand — browsers differ in how well drawImage downsamples.
+  const blocks = new Float32Array(width * ROWS * BLOCKS);
+  for (let y = 0; y < canvas.height; y++) {
+    for (let x = 0; x < canvas.width; x++) {
+      const o = (y * canvas.width + x) * 4;
+      const luma = 0.299 * data[o] + 0.587 * data[o + 1] + 0.114 * data[o + 2];
+      blocks[Math.floor(y / PX) * width + Math.floor(x / PX)] +=
+        luma / (PX * PX);
+    }
+  }
+
+  const blockOf = (tile: number, i: number) =>
+    blocks[
+      (Math.floor(tile / COLS) * BLOCKS + Math.floor(i / BLOCKS)) * width +
+        (tile % COLS) * BLOCKS +
+        (i % BLOCKS)
+    ];
+  const alike = (a: number, b: number) => {
+    for (let i = 0; i < BLOCKS * BLOCKS; i++) {
+      if (Math.abs(blockOf(a, i) - blockOf(b, i)) > LOOKALIKE_TOLERANCE) {
+        return false;
+      }
+    }
+    return true;
+  };
+
+  // Each tile joins the group of the first earlier tile it matches.
+  const groups = Array.from({ length: TILE_COUNT }, (_, i) => i);
+  for (let a = 1; a < TILE_COUNT; a++) {
+    for (let b = 0; b < a; b++) {
+      if (alike(a, b)) {
+        groups[a] = groups[b];
+        break;
+      }
+    }
+  }
+  return groups;
 }
 
 /**
@@ -83,10 +168,14 @@ export default function XrayPuzzleGame() {
     "idle"
   );
   const [imageFailed, setImageFailed] = useState(false);
+  const [lookalikes, setLookalikes] = useState<Lookalikes | null>(null);
   const dragIndex = useRef<number | null>(null);
 
   // Derived, not stored — the board is the single source of truth for the win.
-  const solved = useMemo(() => isSolved(board), [board]);
+  const solved = useMemo(
+    () => isSolved(board, lookalikes),
+    [board, lookalikes]
+  );
 
   useEffect(() => {
     const controller = new AbortController();
@@ -158,9 +247,9 @@ export default function XrayPuzzleGame() {
       setStarted(true);
 
       // Submitting from the handler keeps the win a single, non-repeating event.
-      if (isSolved(next)) submitScore(nextMoves, seconds, name);
+      if (isSolved(next, lookalikes)) submitScore(nextMoves, seconds, name);
     },
-    [board, moves, seconds, name, solved, submitScore]
+    [board, moves, seconds, name, solved, lookalikes, submitScore]
   );
 
   return (
@@ -168,7 +257,9 @@ export default function XrayPuzzleGame() {
       {/* ── Board ── */}
       <div className="flex flex-col items-center">
         <div
-          className="grid w-full max-w-[300px] overflow-hidden rounded-xl border-2 border-navy/15 bg-navy/5 shadow-inner"
+          className={`grid w-full max-w-[300px] overflow-hidden rounded-xl border-2 bg-navy/5 shadow-inner transition-colors duration-500 ${
+            solved ? "border-gold" : "border-navy/15"
+          }`}
           style={{
             aspectRatio: `${COLS} / ${ROWS}`,
             gridTemplateColumns: `repeat(${COLS}, 1fr)`,
@@ -189,7 +280,12 @@ export default function XrayPuzzleGame() {
                     dragIndex.current = null;
                     if (Number.isInteger(from)) moveTile(from);
                   }}
-                  className="border border-white/60 bg-navy/10"
+                  // On a win the gap shows its own square's picture — it looks
+                  // like BLANK_HOME, so the portrait reads as complete.
+                  style={solved ? tileStyle(index) : undefined}
+                  className={`border border-white/60 ${
+                    solved ? "bg-no-repeat" : "bg-navy/10"
+                  }`}
                 />
               );
             }
@@ -333,6 +429,7 @@ export default function XrayPuzzleGame() {
         alt=""
         aria-hidden="true"
         className="hidden"
+        onLoad={(e) => setLookalikes(findLookalikes(e.currentTarget))}
         onError={() => setImageFailed(true)}
       />
     </div>
