@@ -43,6 +43,8 @@ type NavItem = {
 
 type NavbarProps = {
   transparentOnTop?: boolean;
+  /** Style as the home page on routes that render it elsewhere, e.g. `/puzzle-game`. */
+  home?: boolean;
 };
 
 const NAV_ITEMS: NavItem[] = [
@@ -219,7 +221,10 @@ function MemberChip({
   );
 }
 
-export default function Navbar({ transparentOnTop = true }: NavbarProps) {
+export default function Navbar({
+  transparentOnTop = true,
+  home = false,
+}: NavbarProps) {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [activeDropdown, setActiveDropdown] = useState<string | null>(null);
@@ -231,7 +236,7 @@ export default function Navbar({ transparentOnTop = true }: NavbarProps) {
   });
   const pathname = usePathname();
   const router = useRouter();
-  const isHome = pathname === "/";
+  const isHome = home || pathname === "/";
   const isSolid = !transparentOnTop || scrolled;
   const adminUnreadTotal =
     adminUnread.correspondence + adminUnread.publicMessages;
@@ -305,7 +310,7 @@ export default function Navbar({ transparentOnTop = true }: NavbarProps) {
     href !== "#" && (pathname === href || pathname.startsWith(`${href}/`));
 
   const isItemActive = (item: NavItem) => {
-    if (item.href === "/") return pathname === "/";
+    if (item.href === "/") return isHome;
     if (
       item.href !== "#" &&
       (pathname === item.href || pathname.startsWith(`${item.href}/`))

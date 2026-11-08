@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -54,8 +54,13 @@ function dismissNudge() {
   nudgeListeners.forEach((listener) => listener());
 }
 
-export default function XrayGameFloat() {
-  const [open, setOpen] = useState(false);
+export default function XrayGameFloat({
+  openOnLoad = false,
+}: {
+  /** Set by the `/puzzle-game` share link. */
+  openOnLoad?: boolean;
+}) {
+  const [open, setOpen] = useState(openOnLoad);
   const mounted = useSyncExternalStore(
     noopSubscribe,
     () => true,
@@ -76,11 +81,25 @@ export default function XrayGameFloat() {
     dismissNudge();
   };
 
+  // Arriving on the share link counts as having found the puzzle.
+  useEffect(() => {
+    if (openOnLoad) dismissNudge();
+  }, [openOnLoad]);
+
+  // Behind the share link is just the home page, so once the puzzle closes
+  // the address bar should say so too.
+  const closeGame = useCallback(() => {
+    setOpen(false);
+    if (openOnLoad && window.location.pathname !== "/") {
+      window.history.replaceState(null, "", "/");
+    }
+  }, [openOnLoad]);
+
   // Escape to close, and hold the page still behind the dialog.
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === "Escape") closeGame();
     };
     window.addEventListener("keydown", onKey);
     const previousOverflow = document.body.style.overflow;
@@ -89,7 +108,7 @@ export default function XrayGameFloat() {
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = previousOverflow;
     };
-  }, [open]);
+  }, [open, closeGame]);
 
   return (
     <>
@@ -195,7 +214,7 @@ export default function XrayGameFloat() {
                 exit={{ opacity: 0 }}
                 transition={{ duration: 0.15 }}
                 className="fixed inset-0 z-[200] flex items-center justify-center bg-navy-dark/60 px-4 py-6 backdrop-blur-sm"
-                onClick={() => setOpen(false)}
+                onClick={closeGame}
               >
                 <motion.div
                   initial={{ opacity: 0, y: 12, scale: 0.98 }}
@@ -223,7 +242,7 @@ export default function XrayGameFloat() {
                     </div>
                     <button
                       type="button"
-                      onClick={() => setOpen(false)}
+                      onClick={closeGame}
                       aria-label="Close puzzle"
                       className="-mr-1 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-lg text-navy/50 transition-colors hover:bg-navy/5 hover:text-navy"
                     >
