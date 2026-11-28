@@ -59,8 +59,14 @@ export type WeeklyReport = {
   commits: Section<Commit[]>;
 };
 
+/**
+ * The last 7 full UTC days, e.g. run on a Friday it covers Fri–Thu of the
+ * previous week. Aligned to UTC midnight so Vercel's daily buckets (UTC) line
+ * up: exactly 7 rows, no partial days at either end.
+ */
 export function lastSevenDays(now = new Date()): Period {
-  return { since: new Date(now.getTime() - 7 * DAY_MS), until: now };
+  const todayUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  return { since: new Date(todayUtc - 7 * DAY_MS), until: new Date(todayUtc - 1) };
 }
 
 async function section<T>(fn: () => Promise<T>): Promise<Section<T>> {
@@ -126,8 +132,12 @@ async function fetchTraffic({ since, until }: Period): Promise<Traffic> {
     top("referrerHostname"),
   ]);
 
-  const rows = (list: VisitsRow[], key: string) =>
-    list.map((r) => ({ label: String(r[key] ?? "Other") || "(direct)", pageviews: r.pageviews }));
+  // Drop the API's catch-all "Others" bucket and sort by views, highest first.
+  const rows = (list: VisitsRow[], key: string, label = (v: string) => v) =>
+    list
+      .filter((r) => r[key] !== "Others")
+      .sort((a, b) => b.pageviews - a.pageviews)
+      .map((r) => ({ label: label(String(r[key] ?? "")) || "(direct)", pageviews: r.pageviews }));
 
   return {
     pageviews: current.pageviews,
@@ -140,9 +150,19 @@ async function fetchTraffic({ since, until }: Period): Promise<Traffic> {
       visitors: r.visitors,
     })),
     topPages: rows(pages, "requestPath"),
-    topCountries: rows(countries, "country"),
+    topCountries: rows(countries, "country", countryName),
     topReferrers: rows(referrers, "referrerHostname"),
   };
+}
+
+const regionNames = new Intl.DisplayNames(["en"], { type: "region" });
+
+function countryName(code: string): string {
+  try {
+    return code ? (regionNames.of(code) ?? code) : "";
+  } catch {
+    return code;
+  }
 }
 
 /* ─── Members ──────────────────────────────────────────────────────────── */
@@ -170,7 +190,7 @@ async function fetchMembers({ since, until }: Period): Promise<Members> {
       name: typeof m.name === "string" ? m.name : "(no name)",
       email: typeof m.email === "string" ? m.email : "",
       appliedAt,
-      daysWaiting: Number.isNaN(t) ? 0 : Math.floor((until.getTime() - t) / DAY_MS),
+      daysWaiting: Number.isNaN(t) ? 0 : Math.floor((Date.now() - t) / DAY_MS),
     };
   });
 
@@ -235,8 +255,14 @@ const fmtDate = (d: Date | string) =>
     timeZone: TIMEZONE,
   });
 
-const fmtDay = (d: string) =>
-  new Date(d).toLocaleDateString("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" });
+const fmtDay = (d: string, withYear = false) =>
+  new Date(d).toLocaleDateString("en-GB", {
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    ...(withYear && { year: "numeric" }),
+    timeZone: "UTC",
+  });
 
 const num = (n: number) => n.toLocaleString("en-US");
 
@@ -248,7 +274,7 @@ function change(current: number, previous: number): string {
 
 /** Build subject, HTML and plain-text bodies from the same report. */
 export function renderWeeklyReport(r: WeeklyReport) {
-  const range = `${fmtDate(r.period.since)} – ${fmtDate(r.period.until)}`;
+  const range = `${fmtDay(r.period.since.toISOString(), true)} – ${fmtDay(r.period.until.toISOString(), true)}`;
   const subject = `[DRAFT] SLCR website weekly report: ${range}`;
 
   const html: string[] = [];
@@ -330,14 +356,14 @@ export function renderWeeklyReport(r: WeeklyReport) {
       p("<strong>Daily</strong>", "Daily:");
       table(["Day", "Page views", "Visitors"], t.daily.map((d) => [fmtDay(d.date), num(d.pageviews), num(d.visitors)]));
     }
-    const top = (title: string, rows: { label: string; pageviews: number }[]) => {
+    const top = (title: string, column: string, rows: { label: string; pageviews: number }[]) => {
       if (!rows.length) return;
       p(`<strong>${title}</strong>`, `${title}:`);
-      table([title.replace("Top ", ""), "Page views"], rows.map((x) => [x.label, num(x.pageviews)]));
+      table([column, "Page views"], rows.map((x) => [x.label, num(x.pageviews)]));
     };
-    top("Top pages", t.topPages);
-    top("Top countries", t.topCountries);
-    top("Top referrers", t.topReferrers);
+    top("Top pages", "Page", t.topPages);
+    top("Top countries", "Country", t.topCountries);
+    top("Top referrers", "Source", t.topReferrers);
   }
 
   // 3. Work done
