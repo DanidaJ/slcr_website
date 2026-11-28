@@ -421,3 +421,11 @@ export function notifyCorrespondenceCreated(
     }),
   });
 }
+
+/**
+ * Send an internal (non-member) email with a pre-built body, e.g. the weekly
+ * maintenance report. Same transport and best-effort semantics as the rest.
+ */
+export function sendInternalEmail(email: Email): Promise<boolean> {
+  return send(email);
+}

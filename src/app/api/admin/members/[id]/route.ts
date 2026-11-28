@@ -59,6 +59,8 @@ export async function PATCH(
 
   const update: Record<string, unknown> = { status: body.status };
   if (memberNumber) update.memberNumber = memberNumber;
+  // Lets the weekly report count approvals per week.
+  if (isApproval) update.approvedAt = new Date().toISOString();
 
   // Applicants don't choose a password at registration, so approval is where
   // they get one. Never overwrite a password the member already set.

@@ -72,6 +72,8 @@ export type Member = {
   role?: "member" | "admin";
   status: "pending" | "active" | "suspended";
   createdAt: string;
+  /** ISO timestamp of when an admin approved the application. */
+  approvedAt?: string;
   /** ISO timestamp of the member's most recent successful login. */
   lastLoginAt?: string;
   /** Full registration form data, stored as submitted. */
