@@ -1,5 +1,11 @@
 import type { NextRequest } from "next/server";
-import { buildWeeklyReport, renderWeeklyReport } from "@/lib/weeklyReport";
+import {
+  buildWeeklyReport,
+  getSavedWorkItems,
+  renderWeeklyReport,
+  reportPeriod,
+  weekIdOf,
+} from "@/lib/weeklyReport";
 import { sendInternalEmail } from "@/lib/email";
 
 export const dynamic = "force-dynamic";
@@ -19,8 +25,14 @@ export async function GET(request: NextRequest) {
     return Response.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const report = await buildWeeklyReport();
-  const email = renderWeeklyReport(report);
+  const period = reportPeriod();
+  // Work items saved in the developer portal for this week replace the raw
+  // commit list. Failing to read them shouldn't block the email.
+  const [report, workItems] = await Promise.all([
+    buildWeeklyReport(period),
+    getSavedWorkItems(weekIdOf(period)).catch(() => null),
+  ]);
+  const email = renderWeeklyReport(report, { workItems });
 
   if (request.nextUrl.searchParams.get("preview") === "1") {
     return new Response(email.html, { headers: { "Content-Type": "text/html; charset=utf-8" } });

@@ -10,6 +10,11 @@
  * Every section is fetched independently; if one source fails (bad token,
  * API down) the report still goes out with that section marked unavailable.
  *
+ * Report weeks run Friday 00:00 UTC → Thursday 23:59 UTC, matching the
+ * Friday-morning cron. Developers can override the "Work completed" list
+ * per week in the developer portal (/developer/report); saved overrides live
+ * in the `developer_reports` collection and are used by the email too.
+ *
  * ─── Environment ────────────────────────────────────────────────────────
  *   REPORT_EMAIL_TO=you@example.com        # comma-separated recipients
  *   VERCEL_API_TOKEN=...                   # vercel.com/account/settings/tokens
@@ -20,54 +25,99 @@
  */
 
 import { getDb } from "@/lib/mongodb";
+import type {
+  Commit,
+  Members,
+  Section,
+  Traffic,
+  WeeklyReport,
+} from "@/lib/weeklyReportRender";
+
+export { renderWeeklyReport } from "@/lib/weeklyReportRender";
+export type { WeeklyReport } from "@/lib/weeklyReportRender";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const TIMEZONE = "Asia/Colombo";
-/** Applications waiting longer than this are flagged for the admin. */
-const STALE_PENDING_DAYS = 7;
+const WEEK_MS = 7 * DAY_MS;
+/** Report weeks start on Friday (getUTCDay() === 5). */
+const WEEK_START_DAY = 5;
 
 export type Period = { since: Date; until: Date };
 
-type Section<T> = { ok: true; data: T } | { ok: false; error: string };
+/* ─── Report weeks ─────────────────────────────────────────────────────── */
 
-type Traffic = {
-  pageviews: number;
-  visitors: number;
-  prevPageviews: number;
-  prevVisitors: number;
-  daily: { date: string; pageviews: number; visitors: number }[];
-  topPages: { label: string; pageviews: number }[];
-  topCountries: { label: string; pageviews: number }[];
-  topReferrers: { label: string; pageviews: number }[];
-};
+/** 00:00 UTC of the Friday that starts the report week containing `t`. */
+function weekStartOf(t: number): number {
+  const d = new Date(t);
+  const midnight = Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+  const daysBack = (d.getUTCDay() - WEEK_START_DAY + 7) % 7;
+  return midnight - daysBack * DAY_MS;
+}
 
-type PendingMember = { name: string; email: string; appliedAt: string; daysWaiting: number };
-
-type Members = {
-  pending: PendingMember[];
-  newRegistrations: number;
-  approvedThisWeek: number;
-  totalActive: number;
-};
-
-type Commit = { sha: string; message: string; author: string; date: string; url: string };
-
-export type WeeklyReport = {
-  period: Period;
-  traffic: Section<Traffic>;
-  members: Section<Members>;
-  commits: Section<Commit[]>;
-};
+/** A week's id: its Friday start date, e.g. "2026-12-04". */
+export function weekIdOf(period: Period): string {
+  return period.since.toISOString().slice(0, 10);
+}
 
 /**
- * The last 7 full UTC days, e.g. run on a Friday it covers Fri–Thu of the
- * previous week. Aligned to UTC midnight so Vercel's daily buckets (UTC) line
- * up: exactly 7 rows, no partial days at either end.
+ * The report week to show. With no `weekId`, the most recently *completed*
+ * Fri–Thu week — what the Friday cron emails. A `weekId` (any date inside
+ * the week) selects that week; future weeks clamp to the current one.
+ * Aligned to UTC midnight so Vercel's daily buckets (UTC) line up.
  */
-export function lastSevenDays(now = new Date()): Period {
-  const todayUtc = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
-  return { since: new Date(todayUtc - 7 * DAY_MS), until: new Date(todayUtc - 1) };
+export function reportPeriod(weekId?: string | null, now = new Date()): Period {
+  const current = weekStartOf(now.getTime());
+  let start = current - WEEK_MS;
+  const requested = weekId && /^\d{4}-\d{2}-\d{2}$/.test(weekId) ? Date.parse(`${weekId}T00:00:00Z`) : NaN;
+  if (!Number.isNaN(requested)) start = Math.min(weekStartOf(requested), current);
+  return { since: new Date(start), until: new Date(start + WEEK_MS - 1) };
 }
+
+export function shiftWeek(period: Period, weeks: number): Period {
+  const since = period.since.getTime() + weeks * WEEK_MS;
+  return { since: new Date(since), until: new Date(since + WEEK_MS - 1) };
+}
+
+/* ─── Developer-edited work items ──────────────────────────────────────── */
+
+const REPORTS = "developer_reports";
+const MAX_ITEMS = 100;
+const MAX_ITEM_LENGTH = 1000;
+
+type SavedReport = { _id: string; workItems: string[]; updatedAt: string };
+
+/** Saved "Work completed" items for a week, or null if never edited. */
+export async function getSavedWorkItems(weekId: string): Promise<string[] | null> {
+  const db = await getDb();
+  const doc = await db.collection<SavedReport>(REPORTS).findOne({ _id: weekId });
+  return doc ? doc.workItems : null;
+}
+
+/** Trim, drop blanks and cap sizes. Returns null if the input isn't a string array. */
+export function cleanWorkItems(input: unknown): string[] | null {
+  if (!Array.isArray(input) || !input.every((x) => typeof x === "string")) return null;
+  return (input as string[])
+    .map((x) => x.trim().slice(0, MAX_ITEM_LENGTH))
+    .filter(Boolean)
+    .slice(0, MAX_ITEMS);
+}
+
+export async function saveWorkItems(weekId: string, workItems: string[]): Promise<void> {
+  const db = await getDb();
+  await db
+    .collection<SavedReport>(REPORTS)
+    .updateOne(
+      { _id: weekId },
+      { $set: { workItems, updatedAt: new Date().toISOString() } },
+      { upsert: true }
+    );
+}
+
+export async function clearSavedWorkItems(weekId: string): Promise<void> {
+  const db = await getDb();
+  await db.collection<SavedReport>(REPORTS).deleteOne({ _id: weekId });
+}
+
+/* ─── Building ─────────────────────────────────────────────────────────── */
 
 async function section<T>(fn: () => Promise<T>): Promise<Section<T>> {
   try {
@@ -78,13 +128,18 @@ async function section<T>(fn: () => Promise<T>): Promise<Section<T>> {
   }
 }
 
-export async function buildWeeklyReport(period = lastSevenDays()): Promise<WeeklyReport> {
+export async function buildWeeklyReport(period = reportPeriod()): Promise<WeeklyReport> {
   const [traffic, members, commits] = await Promise.all([
     section(() => fetchTraffic(period)),
     section(() => fetchMembers(period)),
     section(() => fetchCommits(period)),
   ]);
-  return { period, traffic, members, commits };
+  return {
+    period: { since: period.since.toISOString(), until: period.until.toISOString() },
+    traffic,
+    members,
+    commits,
+  };
 }
 
 /* ─── Vercel Web Analytics ─────────────────────────────────────────────── */
@@ -115,7 +170,9 @@ async function vercelQuery<T>(
 }
 
 async function fetchTraffic({ since, until }: Period): Promise<Traffic> {
-  const range = { since: String(since.getTime()), until: String(until.getTime()) };
+  // The current (in-progress) week ends in the future; only ask up to now.
+  const end = Math.min(until.getTime(), Date.now());
+  const range = { since: String(since.getTime()), until: String(end) };
   const span = until.getTime() - since.getTime();
   const prevRange = {
     since: String(since.getTime() - span),
@@ -239,152 +296,4 @@ async function fetchCommits({ since, until }: Period): Promise<Commit[]> {
       date: c.commit.author.date,
       url: c.html_url,
     }));
-}
-
-/* ─── Rendering ────────────────────────────────────────────────────────── */
-
-function esc(s: string): string {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-}
-
-const fmtDate = (d: Date | string) =>
-  new Date(d).toLocaleDateString("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: TIMEZONE,
-  });
-
-const fmtDay = (d: string, withYear = false) =>
-  new Date(d).toLocaleDateString("en-GB", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    ...(withYear && { year: "numeric" }),
-    timeZone: "UTC",
-  });
-
-const num = (n: number) => n.toLocaleString("en-US");
-
-function change(current: number, previous: number): string {
-  if (previous === 0) return current === 0 ? "no change" : "new";
-  const pct = Math.round(((current - previous) / previous) * 100);
-  return `${pct >= 0 ? "+" : ""}${pct}% vs previous week`;
-}
-
-/** Build subject, HTML and plain-text bodies from the same report. */
-export function renderWeeklyReport(r: WeeklyReport) {
-  const range = `${fmtDay(r.period.since.toISOString(), true)} – ${fmtDay(r.period.until.toISOString(), true)}`;
-  const subject = `[DRAFT] SLCR website weekly report: ${range}`;
-
-  const html: string[] = [];
-  const text: string[] = [];
-
-  const h = (title: string) => {
-    html.push(`<h2 style="margin:28px 0 10px;font-size:16px;color:#0f1e3d;border-bottom:2px solid #d4af37;padding-bottom:4px">${esc(title)}</h2>`);
-    text.push("", title.toUpperCase(), "-".repeat(title.length));
-  };
-  const p = (s: string, plain = s) => {
-    html.push(`<p style="margin:0 0 10px;line-height:1.5">${s}</p>`);
-    text.push(plain);
-  };
-  const unavailable = (error: string) =>
-    p(
-      `<em style="color:#b91c1c">Data unavailable: ${esc(error)}</em>`,
-      `Data unavailable: ${error}`
-    );
-  const table = (headers: string[], rows: string[][]) => {
-    const th = headers
-      .map((x) => `<th style="text-align:left;padding:6px 8px;background:#f3f4f6;font-size:13px">${esc(x)}</th>`)
-      .join("");
-    const tr = rows
-      .map(
-        (row) =>
-          `<tr>${row
-            .map((c) => `<td style="padding:6px 8px;border-top:1px solid #e5e7eb;font-size:13px">${esc(c)}</td>`)
-            .join("")}</tr>`
-      )
-      .join("");
-    html.push(`<table style="border-collapse:collapse;width:100%;margin:0 0 12px">${th ? `<tr>${th}</tr>` : ""}${tr}</table>`);
-    for (const row of rows) text.push(`  - ${row.join(" | ")}`);
-  };
-
-  html.push(
-    `<div style="background:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:10px 14px;font-size:13px;margin-bottom:16px">Draft generated automatically. Review, add anything not captured by commits, then forward.</div>`
-  );
-  text.push("DRAFT generated automatically. Review, then forward.", "");
-  p(`Hi,`, "Hi,");
-  p(
-    `Here is the weekly update for the SLCR website for <strong>${range}</strong>.`,
-    `Here is the weekly update for the SLCR website for ${range}.`
-  );
-
-  // 1. Members (first: it's the actionable one)
-  h("Member approvals");
-  if (!r.members.ok) unavailable(r.members.error);
-  else {
-    const m = r.members.data;
-    const stale = m.pending.filter((x) => x.daysWaiting >= STALE_PENDING_DAYS);
-    if (m.pending.length === 0) {
-      p("✅ No member applications are awaiting approval.", "No member applications are awaiting approval.");
-    } else {
-      p(
-        `⚠️ <strong>${m.pending.length}</strong> member application${m.pending.length === 1 ? " is" : "s are"} awaiting admin approval${stale.length ? `, ${stale.length} of them for more than ${STALE_PENDING_DAYS} days` : ""}. Please review them in the admin portal under Member Approval.`,
-        `ACTION: ${m.pending.length} member application(s) awaiting admin approval${stale.length ? ` (${stale.length} waiting over ${STALE_PENDING_DAYS} days)` : ""}. Please review them in the admin portal.`
-      );
-      table(
-        ["Name", "Email", "Applied", "Waiting"],
-        m.pending.map((x) => [x.name, x.email, x.appliedAt ? fmtDate(x.appliedAt) : "", `${x.daysWaiting} days`])
-      );
-    }
-    p(
-      `New applications this week: <strong>${m.newRegistrations}</strong> · Approved this week: <strong>${m.approvedThisWeek}</strong> · Active members: <strong>${num(m.totalActive)}</strong>`,
-      `New applications this week: ${m.newRegistrations} | Approved this week: ${m.approvedThisWeek} | Active members: ${m.totalActive}`
-    );
-  }
-
-  // 2. Traffic
-  h("Website traffic");
-  if (!r.traffic.ok) unavailable(r.traffic.error);
-  else {
-    const t = r.traffic.data;
-    p(
-      `<strong>${num(t.pageviews)}</strong> page views (${change(t.pageviews, t.prevPageviews)}) from <strong>${num(t.visitors)}</strong> unique visitors (${change(t.visitors, t.prevVisitors)}).`,
-      `${num(t.pageviews)} page views (${change(t.pageviews, t.prevPageviews)}) from ${num(t.visitors)} unique visitors (${change(t.visitors, t.prevVisitors)}).`
-    );
-    if (t.daily.length) {
-      p("<strong>Daily</strong>", "Daily:");
-      table(["Day", "Page views", "Visitors"], t.daily.map((d) => [fmtDay(d.date), num(d.pageviews), num(d.visitors)]));
-    }
-    const top = (title: string, column: string, rows: { label: string; pageviews: number }[]) => {
-      if (!rows.length) return;
-      p(`<strong>${title}</strong>`, `${title}:`);
-      table([column, "Page views"], rows.map((x) => [x.label, num(x.pageviews)]));
-    };
-    top("Top pages", "Page", t.topPages);
-    top("Top countries", "Country", t.topCountries);
-    top("Top referrers", "Source", t.topReferrers);
-  }
-
-  // 3. Work done
-  h("Work completed");
-  if (!r.commits.ok) unavailable(r.commits.error);
-  else if (r.commits.data.length === 0) {
-    p("No code changes were deployed this week. Routine monitoring only.", "No code changes this week. Routine monitoring only.");
-  } else {
-    html.push(`<ul style="margin:0 0 12px;padding-left:20px;line-height:1.6">`);
-    for (const c of r.commits.data) {
-      html.push(`<li>${esc(c.message)} <span style="color:#6b7280;font-size:12px">(${esc(c.author)}, ${fmtDate(c.date)})</span></li>`);
-      text.push(`  - ${c.message} (${c.author}, ${fmtDate(c.date)})`);
-    }
-    html.push(`</ul>`);
-  }
-
-  p("<br>Best regards,", "\nBest regards,");
-
-  return {
-    subject,
-    html: `<div style="font-family:Inter,Arial,sans-serif;max-width:640px;margin:0 auto;color:#1f2937">${html.join("\n")}</div>`,
-    text: text.join("\n"),
-  };
 }

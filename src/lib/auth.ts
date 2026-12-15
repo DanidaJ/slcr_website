@@ -1,4 +1,4 @@
-import { createHmac, timingSafeEqual } from "crypto";
+import { createHash, createHmac, timingSafeEqual } from "crypto";
 import { cookies } from "next/headers";
 
 /**
@@ -180,4 +180,56 @@ export async function setMemberCookie(session: MemberSession): Promise<void> {
 export async function clearMemberCookie(): Promise<void> {
   const store = await cookies();
   store.delete(MEMBER_COOKIE);
+}
+
+// ─── Developer portal sessions ────────────────────────────────────────────
+//
+// /developer/* is for the maintenance team only: its own password
+// (DEVELOPER_PASSWORD), its own cookie and a "developer" role claim, so
+// neither admin nor member sessions can open it, and a developer session
+// can't open admin or member areas.
+
+const DEVELOPER_COOKIE = "slcr_dev";
+const DEVELOPER_MAX_AGE_SECONDS = 60 * 60 * 8; // 8 hours
+
+export function isDeveloperPortalConfigured(): boolean {
+  return Boolean(process.env.DEVELOPER_PASSWORD && process.env.JWT_SECRET);
+}
+
+/** Compare against DEVELOPER_PASSWORD in constant time (length included). */
+export function checkDeveloperPassword(password: string): boolean {
+  const secret = process.env.DEVELOPER_PASSWORD;
+  if (!secret) return false;
+  const digest = (s: string) => createHash("sha256").update(s).digest();
+  return timingSafeEqual(digest(password), digest(secret));
+}
+
+export async function isDeveloper(): Promise<boolean> {
+  if (!isDeveloperPortalConfigured()) return false;
+  const store = await cookies();
+  return verifyAndDecode(store.get(DEVELOPER_COOKIE)?.value)?.role === "developer";
+}
+
+/** Guard for developer-only route handlers. Null when allowed. */
+export async function requireDeveloper(): Promise<Response | null> {
+  if (await isDeveloper()) return null;
+  return Response.json({ error: "Unauthorized" }, { status: 401 });
+}
+
+export async function setDeveloperCookie(): Promise<void> {
+  const exp = Date.now() + DEVELOPER_MAX_AGE_SECONDS * 1000;
+  const payload = base64url(JSON.stringify({ role: "developer", exp }));
+  const store = await cookies();
+  store.set(DEVELOPER_COOKIE, `${payload}.${sign(payload)}`, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === "production",
+    sameSite: "strict",
+    path: "/",
+    maxAge: DEVELOPER_MAX_AGE_SECONDS,
+  });
+}
+
+export async function clearDeveloperCookie(): Promise<void> {
+  const store = await cookies();
+  store.delete(DEVELOPER_COOKIE);
 }

@@ -1,7 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Montserrat, Inter } from "next/font/google";
 import "./globals.css";
-import { Analytics } from "@vercel/analytics/next";
+import SiteAnalytics from "@/components/ui/SiteAnalytics";
 import LoginToast from "@/components/ui/LoginToast";
 import DialogProvider from "@/components/ui/DialogProvider";
 
@@ -97,7 +97,7 @@ export default function RootLayout({
       <body className="min-h-dvh font-sans antialiased">
         <DialogProvider>{children}</DialogProvider>
         <LoginToast />
-        <Analytics />
+        <SiteAnalytics />
       </body>
     </html>
   );
