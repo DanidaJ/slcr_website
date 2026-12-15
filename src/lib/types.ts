@@ -255,6 +255,22 @@ export type PastSession = {
   createdAt: string;
 };
 
+export type Workshop = {
+  _id?: string;
+  slug: string;
+  title: string;
+  description: string;
+  youtubeUrl: string;
+  youtubeId: string;
+  channelName: string;
+  channelUrl: string;
+  thumbnailUrl: string;
+  thumbnailKey?: string;
+  publishedAt: string;
+  createdAt: string;
+  updatedAt: string;
+};
+
 /** A completed run of the chest X-ray puzzle, shown on the public leaderboard. */
 export type XrayScore = {
   _id?: string;

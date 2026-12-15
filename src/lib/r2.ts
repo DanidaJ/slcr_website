@@ -60,6 +60,11 @@ export function buildNewsEventImageKey(filename: string): string {
   return `news-events/${Date.now()}-${sanitize(filename)}`;
 }
 
+/** Build the object key for a workshop thumbnail that replaces the YouTube image. */
+export function buildWorkshopImageKey(filename: string): string {
+  return `workshops/${Date.now()}-${sanitize(filename)}`;
+}
+
 /** Gender-based profile placeholders stored in R2. */
 export const PLACEHOLDER_IMAGE_KEYS = {
   male: "images/placeholders/Profile-Placeholder-male.png",

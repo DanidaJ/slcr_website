@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import PageHeader from "@/components/the-college/PageHeader";
+import WorkshopList from "@/components/workshops/WorkshopList";
+import { getWorkshops } from "@/lib/data/workshops";
 
 export const metadata: Metadata = {
   title: "Workshops | Sri Lanka College of Radiologists",
@@ -7,7 +9,11 @@ export const metadata: Metadata = {
     "Hands-on training workshops and skill-building sessions hosted by the Sri Lanka College of Radiologists.",
 };
 
-export default function WorkshopsPage() {
+export const dynamic = "force-dynamic";
+
+export default async function WorkshopsPage() {
+  const items = await getWorkshops();
+
   return (
     <>
       <PageHeader
@@ -17,10 +23,7 @@ export default function WorkshopsPage() {
       />
       <section className="py-10 sm:py-14 lg:py-16 bg-white border-t border-gray-100">
         <div className="max-w-4xl mx-auto px-5 sm:px-6 lg:px-8">
-          <div className="rounded-2xl border border-gray-100 bg-surface p-6 sm:p-8 text-navy/70 text-sm leading-relaxed">
-            Workshop announcements, registration details, and schedules will be
-            updated here.
-          </div>
+          <WorkshopList items={items} />
         </div>
       </section>
     </>
