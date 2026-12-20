@@ -10,6 +10,7 @@ import type {
   PresidentMessage,
 } from "../src/lib/types";
 import { buildCouncilMemberImageKey } from "../src/lib/r2";
+import { pastPresidentPortraitUrl } from "../src/lib/presidentImages";
 
 const CURRENT_COUNCIL_TERM = "2026-2027";
 
@@ -181,7 +182,7 @@ const PAST_MESSAGES: PresidentMessage[] = [
   {
     slug: "prof-harsha-dissanayake",
     name: "Prof Harsha Dissanayake",
-    image: "/images/prof_harsha_dissanayake-300x300.jpg",
+    image: pastPresidentPortraitUrl("2023.jpg"),
     tenure: "2024 – 2025",
     excerpt:
       "I am honored, and deeply humbled, to be elected as the President of the Sri Lanka College of Radiologists, for the year 2024. I thank the members, for the confidence...",
@@ -217,7 +218,7 @@ const PAST_MESSAGES: PresidentMessage[] = [
   {
     slug: "dr-shantha-hettiarachchi",
     name: "Dr Shantha Hettiarachchi",
-    image: "/images/shantha_hettiarachchi-138x150.jpg",
+    image: pastPresidentPortraitUrl("2022.jpg"),
     tenure: "2023 – 2024",
     excerpt:
       "It is with great pleasure and sincere gratitude that I pen this message to you as the president of the Sri Lankan College of Radiologists for the year...",
@@ -235,7 +236,7 @@ const PAST_MESSAGES: PresidentMessage[] = [
   {
     slug: "dr-wa-dileep-karunaratne",
     name: "Dr. W. A. Dileep Karunaratne",
-    image: "/images/dr_wa_dileep_karunaratne-1-150x150.jpg",
+    image: pastPresidentPortraitUrl("2021.jpg"),
     tenure: "2022 – 2023",
     excerpt:
       "It is with utmost humility that I pen this message as the 29th president of Sri Lanka College of Radiologists...",
@@ -259,7 +260,7 @@ const PAST_MESSAGES: PresidentMessage[] = [
   {
     slug: "dr-jerrard-fernando",
     name: "Dr. Jerrard Fernando",
-    image: "/images/Dr_m_u_j_fernando.jpg",
+    image: pastPresidentPortraitUrl("2020.png"),
     tenure: "2020 – 2021",
     excerpt:
       "I am honored to be elected as the 17th President of the Sri Lanka College of Radiologists for the year 2021...",
@@ -284,7 +285,7 @@ const PAST_MESSAGES: PresidentMessage[] = [
   {
     slug: "dr-pandula-hettiarachchi-2019-2020",
     name: "Dr. Pandula Hettiarachchi (2019 – 2020)",
-    image: "/images/Dr-Pandula-Hettiarachchi-150x150.jpg",
+    image: pastPresidentPortraitUrl("2019.jpg"),
     tenure: "2019 – 2020",
     excerpt:
       "It is with great honor that I commence my incumbency as the President of the Sri Lanka College of Radiologists for the term 2019/20...",
@@ -309,7 +310,7 @@ const PAST_MESSAGES: PresidentMessage[] = [
   {
     slug: "dr-prasad-de-silva-2018-2019",
     name: "Dr. Prasad De Silva (2018 – 2019)",
-    image: "/images/Dr.-Prasad-De-Silva-1-768x1024-1-138x150.jpg",
+    image: pastPresidentPortraitUrl("2018.png"),
     tenure: "2018 – 2019",
     excerpt:
       "It is with great humility that I commence my tenure as the President of the Sri Lanka College of Radiologists for the term 2018/19...",
@@ -330,7 +331,7 @@ const PAST_MESSAGES: PresidentMessage[] = [
   {
     slug: "dr-as-pallewatte-2017-2018",
     name: "Dr. A.S Pallewatte (2017-2018)",
-    image: "/images/DrASPallewatte-138x150.jpg",
+    image: pastPresidentPortraitUrl("2017.png"),
     tenure: "2017 – 2018",
     excerpt:
       "It is with great humility that I commence my tenure as the President of the Sri Lanka College of Radiologists for the term 2017/18...",
@@ -358,7 +359,7 @@ const PAST_MESSAGES: PresidentMessage[] = [
   {
     slug: "dr-shanthini-rosairo-2016-2017",
     name: "Dr. Shanthini Rosairo (2016 – 2017)",
-    image: "/images/Dr-Shanthini-Rosairo-138x150.jpg",
+    image: pastPresidentPortraitUrl("2016.png"),
     tenure: "2016 – 2017",
     excerpt:
       "As the President of the Sri Lanka College of Radiologists, it is my privilege and honour to issue this message...",
@@ -377,7 +378,7 @@ const PAST_MESSAGES: PresidentMessage[] = [
   {
     slug: "dr-dj-wickramarathna-2015-2016",
     name: "Dr. D.J. Wickramarathna (2015 – 2016)",
-    image: "/images/Dr.-D.J.-Wickramarathna-138x150.jpg",
+    image: pastPresidentPortraitUrl("2015.jpg"),
     tenure: "2015 – 2016",
     excerpt:
       "As the President of the Sri Lanka College of Radiologists, it is my privilege and honour to issue this message. The SLCR...",
@@ -399,38 +400,38 @@ const PAST_MESSAGES: PresidentMessage[] = [
 ];
 
 const PAST_PRESIDENTS: Omit<PastPresident, "order">[] = [
-  { name: "Dr. S.N.B.Talwatte", image: "/images/past-presidents/Dr.-S.N.B.Talwatte.jpg" },
-  { name: "Dr. A.W.Atukorale", image: "/images/past-presidents/Dr.-A.W.Atukorale.jpg" },
+  { name: "Dr. S.N.B.Talwatte", image: pastPresidentPortraitUrl("1980.png") },
+  { name: "Dr. A. W. Athukorala", image: pastPresidentPortraitUrl("1990.png") },
   { name: "Dr. K.M.C.De Silva", image: "/images/past-presidents/Dr.-K.M.C.De-Silva.jpg" },
-  { name: "Dr. (Mrs.) P.Amarasinghe", image: "/images/past-presidents/Dr.-Mrs-P.Amarasinghe-1.jpg" },
-  { name: "Dr. N.Jayaratne", image: "/images/past-presidents/Dr.-N.Jayaratne.jpg" },
-  { name: "Dr. D.D.A Jayamanne", image: "/images/past-presidents/Dr.-D.D.A-Jayamanne.jpg" },
-  { name: "Dr. (Mrs.) U. Weerasinghe", image: "/images/past-presidents/Dr.-Mrs-U.Weerasinghe-1.jpg" },
-  { name: "Dr. Thureirajah", term: "1999 – 2000", image: "/images/past-presidents/Dr.-Thureirajah.jpg" },
-  { name: "Dr. (Mrs.) G.Subasinghe", term: "2000 – 2002", image: "/images/past-presidents/Dr.-Mrs-G.Subasinghe.jpg" },
-  { name: "Dr. (Mrs.) I. N. A. Gunarathne", term: "2002 – 2003", image: "/images/past-presidents/Dr.-Mrs.-I.-N.-A.-Gunarathne.jpg" },
-  { name: "Dr. (Mrs.) K.Pathirane", term: "2003 – 2004", image: "/images/past-presidents/Dr.-Mrs-K.Pathirane.jpg" },
-  { name: "Dr. (Mrs.) N. Somaweera", term: "2004 - 2005", image: "/images/past-presidents/Dr.-Mrs.-N.-Somaweera.jpg" },
-  { name: "Dr. S. V. Alahakoon", term: "2005 – 2006", image: "/images/past-presidents/Dr.-S.-V.-Alahakoon.jpg" },
-  { name: "Dr. N.G. Atulugama", term: "2006 – 2007", image: "/images/past-presidents/Dr.-N.G.-Atulugama.jpg" },
-  { name: "Dr. I. N. Lekamge", term: "2007 - 2008", image: "/images/past-presidents/Dr.-I.-N.-LEKAMGE.jpg" },
-  { name: "Dr. P.B. Hewavithana", term: "2008 - 2009", image: "/images/past-presidents/Dr.P.B.Hewavithana.jpg" },
-  { name: "Dr. (Mrs.) Rajapaksha", term: "2009 – 2010", image: "/images/past-presidents/Dr-Mrs-T.G.T.Rajapaksha.jpg" },
-  { name: "Dr. U Samarasinghe", term: "2010 – 2011", image: "/images/past-presidents/Dr.-Usaha-Samarasinghe.jpg" },
-  { name: "Maj. Gen. (Dr.) S.H.Munasinghe", term: "2011 – 2012", image: "/images/past-presidents/Dr.-S.H.-Munasinghe-.jpg" },
-  { name: "Brig. (Dr.) D.T.N. Munasinghe", term: "2012 – 2013", image: "/images/past-presidents/Brig.-Dr-D.T.N.Munasinghe.jpg" },
-  { name: "Dr. K. Samarawickrama", term: "2013 – 2014", image: "/images/past-presidents/Dr.K.Samarawickrama.jpg" },
-  { name: "Dr. Chandra Sirigampala", term: "2014 - 2015", image: "/images/past-presidents/Dr.-Chandra-Sirigampala-1.jpg" },
-  { name: "Dr. Wickramarathna", term: "2015 – 2016", image: "/images/past-presidents/Dr.-D.J.-Wickramarathna.jpg" },
-  { name: "Dr. Shanthini Rosairo", term: "2016 – 2017", image: "/images/past-presidents/Dr-Shanthini-Rosairo.jpg" },
-  { name: "Dr. A.S Pallewatte", term: "2017 - 2018", image: "/images/past-presidents/DrASPallewatte.jpg" },
-  { name: "Dr. Prasad De Silva", term: "2018 - 2019", image: "/images/past-presidents/Dr.-Prasad-De-Silva-1-768x1024-1.jpg" },
-  { name: "Dr. Pandula Hettiarachchi", term: "2019 - 2020", image: "/images/past-presidents/Dr-Pandula-Hettiarachchi_pp.jpg" },
-  { name: "Dr. Jerrard Fernando", term: "2019 - 2020", image: "/images/past-presidents/dr_jerrad_fernando.jpg" },
-  { name: "Dr. W. A. Dileep Karunaratne", term: "2022 - 2023", image: "/images/dr_wa_dileep_karunaratne-1-150x150.jpg" },
-  { name: "Dr. Shantha Hettiarachchi", term: "2023 - 2024", image: "/images/past-presidents/shantha_hettiarachchi.jpg" },
-  { name: "Prof Harsha Dissanayake", term: "2024 - 2025", image: "/images/past-presidents/prof_harsha_dissanayake.jpg" },
-  { name: "Dr. Sheahan Waas", term: "2025 - 2026", image: "/images/past-presidents/Dr-Sheahan-Waas.jpg" },
+  { name: "Dr. (Mrs.) P.Amarasinghe", image: pastPresidentPortraitUrl("1992.png") },
+  { name: "Dr. N. Jayarathne", image: pastPresidentPortraitUrl("1993.png") },
+  { name: "Dr. Warusawithana", image: pastPresidentPortraitUrl("1995.jpg") },
+  { name: "Dr. (Mrs.) U. Weerasinghe", image: pastPresidentPortraitUrl("1997.png") },
+  { name: "Dr. Thureirajah", term: "1999 – 2000", image: pastPresidentPortraitUrl("1999.png") },
+  { name: "Dr. (Mrs.) G.Subasinghe", term: "2000 – 2002", image: pastPresidentPortraitUrl("2000.png") },
+  { name: "Dr. (Mrs.) I. N. A. Gunarathne", term: "2002 – 2003", image: pastPresidentPortraitUrl("2002.png") },
+  { name: "Dr. (Mrs.) K. Pathirane", term: "2003 – 2004", image: pastPresidentPortraitUrl("2003.png") },
+  { name: "Dr. (Mrs.) N. Somaweera", term: "2004 - 2005", image: pastPresidentPortraitUrl("2004.png") },
+  { name: "Dr. S. V. Alahakoon", term: "2005 – 2006", image: pastPresidentPortraitUrl("2005.png") },
+  { name: "Dr. N.G. Atulugama", term: "2006 – 2007", image: pastPresidentPortraitUrl("2006.png") },
+  { name: "Dr. I. N. Lekamge", term: "2007 - 2008", image: pastPresidentPortraitUrl("2007.png") },
+  { name: "Prof. P. V. Hewawithana ", term: "2008 - 2009", image: pastPresidentPortraitUrl("2008.png") },
+  { name: "Dr. (Mrs.) T. Rajapkshe", term: "2009 – 2010", image: pastPresidentPortraitUrl("2009.png") },
+  { name: "Dr. U. Samarasinghe", term: "2010 – 2011", image: pastPresidentPortraitUrl("2010.png") },
+  { name: "Maj. Gen. (Dr.) S.H.Munasinghe", term: "2011 – 2012", image: pastPresidentPortraitUrl("2011.jpg") },
+  { name: "Brig. (Dr.) D.T.N. Munasinghe", term: "2012 – 2013", image: pastPresidentPortraitUrl("2012.jpg") },
+  { name: "Dr. K. Samarawickrama", term: "2013 – 2014", image: pastPresidentPortraitUrl("2013.png") },
+  { name: "Dr. Chandra Sirigampala", term: "2014 - 2015", image: pastPresidentPortraitUrl("2014.jpg") },
+  { name: "Dr. D.J. Wickramaratne", term: "2015 – 2016", image: pastPresidentPortraitUrl("2015.jpg") },
+  { name: "Prof. Shanthini Rosairo", term: "2016 – 2017", image: pastPresidentPortraitUrl("2016.png") },
+  { name: "Dr. A.S Pallewatte", term: "2017 - 2018", image: pastPresidentPortraitUrl("2017.png") },
+  { name: "Dr. Prasad De Silva", term: "2018 - 2019", image: pastPresidentPortraitUrl("2018.png") },
+  { name: "Dr. Pandula Hettiarachchi", term: "2019 - 2020", image: pastPresidentPortraitUrl("2019.jpg") },
+  { name: "Dr. Jerrard Fernando", term: "2019 - 2020", image: pastPresidentPortraitUrl("2020.png") },
+  { name: "Dr. W. A. Dileep Karunaratne", term: "2022 - 2023", image: pastPresidentPortraitUrl("2021.jpg") },
+  { name: "Dr. Shantha Hettiarachchi", term: "2023 - 2024", image: pastPresidentPortraitUrl("2022.jpg") },
+  { name: "Prof Harsha Dissanayake", term: "2024 - 2025", image: pastPresidentPortraitUrl("2023.jpg") },
+  { name: "Dr. Sheahan Waas", term: "2025 - 2026", image: pastPresidentPortraitUrl("2024.jpg") },
 ];
 
 const PAST_COUNCILS: PastCouncil[] = [

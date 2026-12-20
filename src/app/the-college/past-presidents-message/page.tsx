@@ -4,6 +4,9 @@ import { getPastPresidentMessages } from "@/lib/data/presidentMessages";
 
 const PLACEHOLDER_IMAGE = "/images/Profile-Placeholder.png";
 
+/** Fetch past president messages on every request so DB name/image edits appear without redeploying. */
+export const dynamic = "force-dynamic";
+
 export default async function PastPresidentsMessagePage() {
   const messages = await getPastPresidentMessages();
 

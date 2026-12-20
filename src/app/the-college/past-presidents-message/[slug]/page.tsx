@@ -10,6 +10,9 @@ import { resolvePresidentImage } from "@/lib/presidentImages";
 
 const PLACEHOLDER_IMAGE = "/images/Profile-Placeholder.png";
 
+/** Fetch each past president message on every request so DB name/image edits appear without redeploying. */
+export const dynamic = "force-dynamic";
+
 type PageProps = {
   params: Promise<{
     slug: string;

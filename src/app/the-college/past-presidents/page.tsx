@@ -8,6 +8,9 @@ import {
 
 const PLACEHOLDER_IMAGE = "/images/Profile-Placeholder.png";
 
+/** Fetch past presidents on every request so DB name/image edits appear without redeploying. */
+export const dynamic = "force-dynamic";
+
 export default async function PastPresidentsPage() {
   const presidents = await getPastPresidents();
 
