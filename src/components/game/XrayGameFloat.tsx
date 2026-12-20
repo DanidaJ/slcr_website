@@ -1,10 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import dynamic from "next/dynamic";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { Puzzle, X, LoaderCircle } from "lucide-react";
+import { ChevronRight, Gamepad2, Puzzle, ScanText, X, LoaderCircle } from "lucide-react";
+import { SHOW_DAILY_READ } from "@/lib/gameFlags";
+
+const DailyReadGame = dynamic(() => import("./DailyReadGame"), {
+  ssr: false,
+  loading: () => <p role="status" className="p-8 text-center">Loading Daily Read…</p>,
+});
 
 // Keeps the board, timer and leaderboard out of the homepage bundle until asked for.
 const XrayPuzzleGame = dynamic(() => import("./XrayPuzzleGame"), {
@@ -60,7 +66,12 @@ export default function XrayGameFloat({
   /** Set by the `/puzzle-game` share link. */
   openOnLoad?: boolean;
 }) {
-  const [open, setOpen] = useState(openOnLoad);
+  const [screen, setScreen] = useState<"games" | "portrait" | "daily" | null>(
+    openOnLoad ? "portrait" : null
+  );
+  const open = screen !== null;
+  const gamesDialog = useRef<HTMLDialogElement>(null);
+  const launcher = useRef<HTMLButtonElement>(null);
   const mounted = useSyncExternalStore(
     noopSubscribe,
     () => true,
@@ -77,7 +88,7 @@ export default function XrayGameFloat({
 
   // Opening the puzzle means the nudge has done its job.
   const openGame = () => {
-    setOpen(true);
+    setScreen(SHOW_DAILY_READ ? "games" : "portrait");
     dismissNudge();
   };
 
@@ -89,7 +100,8 @@ export default function XrayGameFloat({
   // Behind the share link is just the home page, so once the puzzle closes
   // the address bar should say so too.
   const closeGame = useCallback(() => {
-    setOpen(false);
+    setScreen(null);
+    launcher.current?.focus({ preventScroll: true });
     if (openOnLoad && window.location.pathname !== "/") {
       window.history.replaceState(null, "", "/");
     }
@@ -99,7 +111,7 @@ export default function XrayGameFloat({
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") closeGame();
+      if (screen === "portrait" && e.key === "Escape") closeGame();
     };
     window.addEventListener("keydown", onKey);
     const previousOverflow = document.body.style.overflow;
@@ -108,7 +120,14 @@ export default function XrayGameFloat({
       window.removeEventListener("keydown", onKey);
       document.body.style.overflow = previousOverflow;
     };
-  }, [open, closeGame]);
+  }, [open, screen, closeGame]);
+
+  useEffect(() => {
+    const dialog = gamesDialog.current;
+    if (!dialog) return;
+    dialog.showModal();
+    return () => dialog.close();
+  }, [screen]);
 
   return (
     <>
@@ -145,16 +164,16 @@ export default function XrayGameFloat({
                   className="min-w-0 cursor-pointer text-left"
                 >
                   <span className="block text-xs font-bold leading-tight sm:text-sm">
-                    Play the puzzle!
+                    {SHOW_DAILY_READ ? "Play a game" : "Play the puzzle!"}
                   </span>
                   <span className="block text-[11px] leading-tight text-navy-dark/70">
-                    Rebuild Röntgen&apos;s portrait
+                    {SHOW_DAILY_READ ? "Daily Read or portrait puzzle" : "Rebuild Röntgen's portrait"}
                   </span>
                 </button>
                 <button
                   type="button"
                   onClick={dismissNudge}
-                  aria-label="Dismiss puzzle suggestion"
+                  aria-label={SHOW_DAILY_READ ? "Dismiss games suggestion" : "Dismiss puzzle suggestion"}
                   className="flex h-6 w-6 flex-shrink-0 cursor-pointer items-center justify-center rounded-md text-navy-dark/60 transition-colors hover:bg-navy-dark/10 hover:text-navy-dark"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -185,9 +204,11 @@ export default function XrayGameFloat({
         )}
 
         <motion.button
+          ref={launcher}
           type="button"
           onClick={openGame}
-          aria-label="Play the Röntgen portrait puzzle"
+          aria-label={SHOW_DAILY_READ ? "Games" : "Play the Röntgen portrait puzzle"}
+          aria-haspopup="dialog"
           initial={{ opacity: 0, scale: 0.8 }}
           animate={{ opacity: 1, scale: 1 }}
           transition={{ duration: 0.25, delay: 0.6 }}
@@ -195,19 +216,59 @@ export default function XrayGameFloat({
           whileTap={{ scale: 0.94 }}
           className="group relative flex h-11 w-11 items-center justify-center rounded-full border border-white/10 bg-navy text-gold shadow-lg shadow-navy-dark/40 transition-colors hover:bg-navy-light sm:h-12 sm:w-12"
         >
-          <Puzzle className="h-5 w-5" />
+          {SHOW_DAILY_READ ? <Gamepad2 className="h-5 w-5" /> : <Puzzle className="h-5 w-5" />}
           {!showNudge && (
             <span className="pointer-events-none absolute right-full mr-3 hidden whitespace-nowrap rounded-md bg-navy px-2.5 py-1.5 text-xs font-semibold text-white opacity-0 shadow-lg transition-opacity duration-200 group-hover:opacity-100 lg:block">
-              Röntgen Puzzle
+              {SHOW_DAILY_READ ? "Games" : "Röntgen Puzzle"}
             </span>
           )}
         </motion.button>
       </div>
 
+      {SHOW_DAILY_READ && (screen === "games" || screen === "daily") && (
+        <dialog
+          ref={gamesDialog}
+          aria-label={screen === "daily" ? "Daily Read" : "Games"}
+          onCancel={closeGame}
+          onClick={(event) => {
+            if (event.target === event.currentTarget) closeGame();
+          }}
+          className="fixed inset-0 m-auto max-h-[94dvh] w-[calc(100%-1.5rem)] max-w-md rounded-2xl bg-white text-navy shadow-2xl backdrop:bg-navy-dark/60 backdrop:backdrop-blur-sm"
+        >
+          <div>
+            <header className="flex items-center justify-between border-b border-navy/10 px-4 py-2">
+              <h2 className="font-heading text-lg font-bold">
+                {screen === "daily" ? "Daily Read" : "Games"}
+              </h2>
+              <button type="button" onClick={closeGame} aria-label="Close games" className="rounded-lg p-2 hover:bg-navy/5">
+                <X size={20} />
+              </button>
+            </header>
+            {screen === "daily" ? <DailyReadGame /> : (
+              <div className="grid gap-3 p-4">
+                {([
+                  ["daily", ScanText, "Daily Read", "A new radiology word every day"],
+                  ["portrait", Puzzle, "Röntgen Portrait Puzzle", "Rebuild the portrait against the clock"],
+                ] as const).map(([id, Icon, title, description]) => (
+                  <button key={id} type="button" onClick={() => setScreen(id)}
+                    className="flex items-center gap-3 rounded-xl border border-navy/15 p-3 text-left hover:border-gold hover:bg-gold/5">
+                    <Icon className="size-10 shrink-0 rounded-lg bg-navy p-2 text-gold" />
+                    <span className="flex-1">
+                      <strong className="block">{title}</strong>
+                      <span className="text-sm text-navy/70">{description}</span>
+                    </span>
+                    <ChevronRight size={18} />
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </dialog>
+      )}
       {mounted &&
         createPortal(
           <AnimatePresence>
-            {open && (
+            {screen === "portrait" && (
               <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}

@@ -4,7 +4,7 @@ import AdminAccessRestricted from "@/components/admin/AdminAccessRestricted";
 import PuzzleLeaderboardManager from "@/components/admin/PuzzleLeaderboardManager";
 
 export const metadata: Metadata = {
-  title: "Puzzle Leaderboard — Admin",
+  title: "Game Leaderboards — Admin",
   robots: { index: false, follow: false },
 };
 

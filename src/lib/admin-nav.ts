@@ -1,3 +1,5 @@
+import { SHOW_DAILY_READ } from "./gameFlags";
+
 export type AdminNavItem = {
   label: string;
   href: string;
@@ -80,9 +82,9 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         description: "Fellowship documents",
       },
       {
-        label: "Puzzle Leaderboard",
+        label: "Game Leaderboards",
         href: "/admin/puzzle-leaderboard",
-        description: "Portrait Puzzle scores",
+        description: SHOW_DAILY_READ ? "Portrait Puzzle and Daily Read scores" : "Portrait Puzzle scores",
       },
     ],
   },
