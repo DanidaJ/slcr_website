@@ -8,21 +8,7 @@ import Image from "next/image";
 import { Menu, X, ChevronDown, LogOut, User, ShieldCheck, Inbox } from "lucide-react";
 import type { MemberSession } from "@/lib/auth";
 import { onUnreadChanged } from "@/lib/unread-events";
-
-const ADMIN_LINKS: { label: string; href: string }[] = [
-  { label: "Members", href: "/admin/members" },
-  { label: "Member Directory", href: "/member-portal/members" },
-  { label: "Messages", href: "/admin/messages" },
-  { label: "Public Messages", href: "/admin/public-messages" },
-  { label: "Correspondence", href: "/admin/correspondence" },
-  { label: "Newsletters", href: "/admin/newsletters" },
-  { label: "News & Events", href: "/admin/news-events" },
-  { label: "Workshops", href: "/admin/workshops" },
-  { label: "Home Announcement", href: "/admin/home-announcement" },
-  { label: "Past Sessions", href: "/admin/past-sessions" },
-  { label: "Fellowship", href: "/admin/fellowship" },
-  { label: "Puzzle Leaderboard", href: "/admin/puzzle-leaderboard" },
-];
+import { ADMIN_NAV_GROUPS, adminNavBadge } from "@/lib/admin-nav";
 
 const MEMBER_LINKS: { label: string; href: string }[] = [
   { label: "Members", href: "/member-portal/members" },
@@ -368,7 +354,11 @@ export default function Navbar({
                     onMouseEnter={() => setActiveDropdown("ADMIN_BAR")}
                     onMouseLeave={() => setActiveDropdown(null)}
                   >
-                    <button className="flex items-center gap-1.5 px-3 py-1 rounded text-xs font-bold text-gold border border-gold/40 hover:border-gold hover:bg-gold/10 transition-colors whitespace-nowrap">
+                    <Link
+                      href="/admin"
+                      onClick={() => setActiveDropdown(null)}
+                      className="flex items-center gap-1.5 px-3 py-1 rounded text-xs font-bold text-gold border border-gold/40 hover:border-gold hover:bg-gold/10 transition-colors whitespace-nowrap"
+                    >
                       ADMIN
                       {adminUnreadTotal > 0 && (
                         <span className="flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">
@@ -376,38 +366,40 @@ export default function Navbar({
                         </span>
                       )}
                       <ChevronDown className="w-3 h-3" />
-                    </button>
+                    </Link>
                     {activeDropdown === "ADMIN_BAR" && (
-                      <div className="absolute right-0 top-full pt-1.5 min-w-[190px] z-50">
+                      <div className="absolute right-0 top-full pt-1.5 z-50">
                       <motion.div
                         initial={{ opacity: 0, y: 4 }}
                         animate={{ opacity: 1, y: 0 }}
                         exit={{ opacity: 0, y: 4 }}
                         transition={{ duration: 0.12 }}
-                        className="bg-navy-dark border border-gold/30 rounded-lg shadow-xl py-1.5"
+                        className="bg-navy-dark border border-gold/30 rounded-lg shadow-xl p-3 grid grid-cols-3 gap-2 min-w-[540px]"
                       >
-                        {ADMIN_LINKS.map((link) => {
-                          const badge =
-                            link.href === "/admin/correspondence"
-                              ? adminUnread.correspondence
-                              : link.href === "/admin/public-messages"
-                                ? adminUnread.publicMessages
-                                : 0;
-                          return (
-                            <Link
-                              key={link.href}
-                              href={link.href}
-                              className="flex items-center justify-between gap-3 px-4 py-2 text-white/75 hover:text-white hover:bg-navy-light/50 text-xs transition-colors"
-                            >
-                              <span>{link.label}</span>
-                              {badge > 0 && (
-                                <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">
-                                  {badge > 99 ? "99+" : badge}
-                                </span>
-                              )}
-                            </Link>
-                          );
-                        })}
+                        {ADMIN_NAV_GROUPS.map((group) => (
+                          <div key={group.label}>
+                            <p className="px-2 pb-1.5 text-[10px] font-semibold uppercase tracking-widest text-gold/70">
+                              {group.label}
+                            </p>
+                            {group.items.map((link) => {
+                              const badge = adminNavBadge(link.href, adminUnread);
+                              return (
+                                <Link
+                                  key={link.href}
+                                  href={link.href}
+                                  className="flex items-center justify-between gap-3 rounded px-2 py-1.5 text-white/75 hover:text-white hover:bg-navy-light/50 text-xs transition-colors"
+                                >
+                                  <span>{link.label}</span>
+                                  {badge > 0 && (
+                                    <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">
+                                      {badge > 99 ? "99+" : badge}
+                                    </span>
+                                  )}
+                                </Link>
+                              );
+                            })}
+                          </div>
+                        ))}
                       </motion.div>
                       </div>
                     )}
@@ -679,7 +671,11 @@ export default function Navbar({
 
                   {member?.role === "admin" && (
                     <div className="border-b border-gold/30">
-                      <p className="py-3 text-gold/90 font-medium text-sm flex items-center gap-1.5">
+                      <Link
+                        href="/admin"
+                        onClick={() => setMobileOpen(false)}
+                        className="py-3 text-gold/90 font-medium text-sm flex items-center gap-1.5"
+                      >
                         <ShieldCheck className="w-3.5 h-3.5" />
                         ADMIN
                         {adminUnreadTotal > 0 && (
@@ -687,31 +683,35 @@ export default function Navbar({
                             {adminUnreadTotal > 99 ? "99+" : adminUnreadTotal}
                           </span>
                         )}
-                      </p>
-                      <div className="pl-4 pb-2 space-y-1">
-                        {ADMIN_LINKS.map((link) => {
-                          const badge =
-                            link.href === "/admin/correspondence"
-                              ? adminUnread.correspondence
-                              : link.href === "/admin/public-messages"
-                                ? adminUnread.publicMessages
-                                : 0;
-                          return (
-                            <Link
-                              key={link.href}
-                              href={link.href}
-                              onClick={() => setMobileOpen(false)}
-                              className="flex items-center justify-between gap-2 py-1 text-white/50 hover:text-white text-xs transition-colors"
-                            >
-                              <span>{link.label}</span>
-                              {badge > 0 && (
-                                <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">
-                                  {badge > 99 ? "99+" : badge}
-                                </span>
-                              )}
-                            </Link>
-                          );
-                        })}
+                      </Link>
+                      <div className="pl-4 pb-2 space-y-3">
+                        {ADMIN_NAV_GROUPS.map((group) => (
+                          <div key={group.label}>
+                            <p className="pb-1 text-[10px] font-semibold uppercase tracking-widest text-gold/60">
+                              {group.label}
+                            </p>
+                            <div className="space-y-1">
+                              {group.items.map((link) => {
+                                const badge = adminNavBadge(link.href, adminUnread);
+                                return (
+                                  <Link
+                                    key={link.href}
+                                    href={link.href}
+                                    onClick={() => setMobileOpen(false)}
+                                    className="flex items-center justify-between gap-2 py-1 text-white/50 hover:text-white text-xs transition-colors"
+                                  >
+                                    <span>{link.label}</span>
+                                    {badge > 0 && (
+                                      <span className="inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-bold text-white">
+                                        {badge > 99 ? "99+" : badge}
+                                      </span>
+                                    )}
+                                  </Link>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        ))}
                       </div>
                     </div>
                   )}

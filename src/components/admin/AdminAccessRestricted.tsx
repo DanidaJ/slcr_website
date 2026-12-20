@@ -6,7 +6,7 @@ import Link from "next/link";
  */
 export default function AdminAccessRestricted() {
   return (
-    <section className="flex-1 bg-navy text-white flex items-center">
+    <section className="flex-1 min-h-screen bg-navy text-white flex items-center">
       <div className="max-w-4xl mx-auto px-6 py-16 text-center">
         <p className="text-gold text-xs sm:text-sm font-semibold tracking-[0.4em] uppercase">
           Restricted
