@@ -415,7 +415,7 @@ const PAST_PRESIDENTS: Omit<PastPresident, "order">[] = [
   { name: "Dr. S. V. Alahakoon", term: "2005 – 2006", image: pastPresidentPortraitUrl("2005.png") },
   { name: "Dr. N.G. Atulugama", term: "2006 – 2007", image: pastPresidentPortraitUrl("2006.png") },
   { name: "Dr. I. N. Lekamge", term: "2007 - 2008", image: pastPresidentPortraitUrl("2007.png") },
-  { name: "Prof. P. V. Hewawithana ", term: "2008 - 2009", image: pastPresidentPortraitUrl("2008.png") },
+  { name: "Prof. P. V. Hewawithana", term: "2008 - 2009", image: pastPresidentPortraitUrl("2008.png") },
   { name: "Dr. (Mrs.) T. Rajapkshe", term: "2009 – 2010", image: pastPresidentPortraitUrl("2009.png") },
   { name: "Dr. U. Samarasinghe", term: "2010 – 2011", image: pastPresidentPortraitUrl("2010.png") },
   { name: "Maj. Gen. (Dr.) S.H.Munasinghe", term: "2011 – 2012", image: pastPresidentPortraitUrl("2011.jpg") },
